@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><title>Private page</title>
+<style>:root{color-scheme:light dark}body{font:17px/1.5 system-ui,sans-serif;margin:20vh auto;max-width:32em;padding:0 20px}</style></head>
+<body><p id="m">Loading…</p><script>
+(async () => {
+  const say = t => document.getElementById('m').textContent = t;
+  addEventListener('hashchange', () => location.reload());
+  const k = location.hash.slice(1);
+  if (!k) return say('This page opens only with its full link. Ask the person who shared it to send the whole link again.');
+  try {
+    const raw = Uint8Array.from(atob(k.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+    const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+    const r = await fetch('site.bin'); if (!r.ok) return say('The page could not be loaded. Try again in a minute.');
+    const b = new Uint8Array(await r.arrayBuffer());
+    const p = await crypto.subtle.decrypt({name: 'AES-GCM', iv: b.slice(0, 12)}, key, b.slice(12));
+    const d = JSON.parse(await new Response(new Blob([p]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
+    window.siteFiles = {};
+    for (const [n, [t, s]] of Object.entries(d.files)) window.siteFiles[n] = URL.createObjectURL(new Blob([Uint8Array.from(atob(s), c => c.charCodeAt(0))], {type: t}));
+    document.open(); document.write(d.html); document.close();
+  } catch (e) { say('This link is incomplete or incorrect. Ask the person who shared it to send the whole link again.'); }
+})();
+</script></body></html>
